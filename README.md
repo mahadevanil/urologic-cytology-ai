@@ -17,8 +17,10 @@ UroLogic is a mobile-first, fully offline system for automated urine cytology an
 |---|---|
 | Best NLG ROUGE-L (Phase 2 VSA) | **0.640** |
 | Best NLG BERTScore (Phase 2 VSA) | **0.928** |
-| SmolVLM MLP ROUGE-L | 0.161 |
-| Q-Former + SmolVLM ROUGE-L | **0.203** (+25.7% vs MLP) |
+| Q-Former V2 ROUGE-L | **0.483** |
+| Q-Former V2 METEOR | **0.570** |
+| Q-Former V2 BERTScore | **0.890** |
+| SmolVLM MLP ROUGE-L | 0.168 |
 | CytoFM → DeiT-tiny cosine similarity | **0.952** |
 | MedSigLIP → DeiT-tiny cosine similarity | **0.867** |
 | Deployed model size | **39.8 MB** (float32 ONNX) |
@@ -42,7 +44,7 @@ Phase 2:   MedSigLIP (428.6M) ──distill──▶ DeiT-tiny (5.5M)
                     REPORT GENERATION PIPELINES
                     ===========================
 
-VSA Path (Best):
+VSA Path (Best NLG):
   Image (448×448)
       ↓
   DeiT-tiny (FROZEN, CytoFM distilled)
@@ -51,10 +53,10 @@ VSA Path (Best):
       ↓ [B, 35, 1000] VSA hypervectors
   4-Stage VSA Reasoning (parameter-free)
       ↓
-  Paris System Report
+  Structured Paris System Report
   ROUGE-L=0.640, BERTScore=0.928
 
-VLM Path (Q-Former):
+Q-Former Path:
   Image (448×448)
       ↓
   DeiT-tiny (FROZEN, MedSigLIP distilled)
@@ -64,7 +66,7 @@ VLM Path (Q-Former):
   SmolLM2 Decoder (134.6M)
       ↓
   Generated Report Text
-  ROUGE-L=0.203
+  ROUGE-L=0.483, METEOR=0.570, BERTScore=0.890
 ```
 
 ---
@@ -72,25 +74,30 @@ VLM Path (Q-Former):
 ## Repository Structure
 
 ```
-urologic/
+urologic-cytology-ai/
 │
 ├── notebooks/
-│   ├── 01_load_cytofm_weights.ipynb          # CytoFM weight loading example
-│   ├── 02_urologic_v1_simple_distillation.ipynb  # V1: baseline distillation
-│   ├── 03_urologic_v2_cross_attention.ipynb  # V2: cross-attention decoder
-│   ├── 04_urologic_phase1_distillation.ipynb # Phase 1: CytoFM→DeiT-tiny (0.952)
-│   ├── 05_urologic_phase2_vsa_pipeline.ipynb # Phase 2: best VSA model (ROUGE-L 0.640)
-│   ├── 06_urologic_medsigclip_distillation.ipynb # MedSigLIP→DeiT-tiny (0.867)
-│   ├── 07_urologic_smolvlm_decoder.ipynb     # SmolVLM MLP decoder (ROUGE-L 0.161)
-│   └── 08_urologic_qformer_smolvlm.ipynb     # Q-Former + SmolVLM (ROUGE-L 0.203)
+│   ├── 01_cytology_study.ipynb
+│   ├── 02_cytology_distillation.ipynb
+│   ├── 03_urologic_v1_simple.ipynb
+│   ├── 04_urologic_v2_cross_attention.ipynb
+│   ├── 05_urologic_cytofm_cross_attention.ipynb
+│   ├── 06_urologic_phase1_distillation.ipynb
+│   ├── 07_urologic_phase2_vsa_pipeline.ipynb
+│   ├── 08_urologic_medsigclip_distillation.ipynb
+│   ├── 09_urologic_flant5_decoder_abandoned.ipynb
+│   ├── 10_urologic_smolvlm_decoder.ipynb
+│   ├── 11_urologic_smolvlm_inference.ipynb
+│   ├── 12_urologic_qformer_smolvlm.ipynb
+│   └── 13_urologic_qformer_inference.ipynb
 │
 ├── docs/
-│   ├── thesis.pdf                            # Full internship thesis (LaTeX)
-│   ├── PROJECT_PROGRESS.md                   # Detailed experiment log
-│   ├── MODEL_REQUIREMENTS.md                 # ONNX model specification
-│   └── urologic_project_handoff.md           # Complete technical handoff
+│   ├── mahadev_k_anil_report.pdf         # Full internship thesis (LaTeX)
+│   ├── PROJECT_PROGRESS.md               # Detailed experiment log
+│   ├── MODEL_REQUIREMENTS.md             # ONNX model specification
+│   └── urologic_project_handoff.md       # Complete technical handoff
 │
-└── README.md                                 # This file
+└── README.md
 ```
 
 ---
@@ -99,33 +106,38 @@ urologic/
 
 | # | Notebook | Description | Best Result |
 |---|---|---|---|
-| 1 | `01_load_cytofm_weights` | CytoFM ViT-Base weight loading | — |
-| 2 | `02_urologic_v1_simple_distillation` | CytoFM→DeiT-tiny, simple MLP | Cosine sim 0.93 |
-| 3 | `03_urologic_v2_cross_attention` | Cross-attention decoder + VSA | Val F1 0.877 |
-| 4 | `04_urologic_phase1_distillation` | Full CytoFM→DeiT-tiny distillation | **Cosine sim 0.952** |
-| 5 | `05_urologic_phase2_vsa_pipeline` | Frozen DeiT + cross-attn + VSA | **ROUGE-L 0.640, BERTScore 0.928** |
-| 6 | `06_urologic_medsigclip_distillation` | MedSigLIP→DeiT-tiny (lang. alignment) | **Cosine sim 0.867** |
-| 7 | `07_urologic_smolvlm_decoder` | DeiT + MLP + SmolLM2 decoder | ROUGE-L 0.161 |
-| 8 | `08_urologic_qformer_smolvlm` | DeiT + Q-Former + SmolLM2 decoder | **ROUGE-L 0.203** |
+| 1 | `01_cytology_study` | Initial cytology data exploration | — |
+| 2 | `02_cytology_distillation` | Early distillation experiments | — |
+| 3 | `03_urologic_v1_simple` | CytoFM→DeiT-tiny, simple MLP | Cosine sim 0.93 |
+| 4 | `04_urologic_v2_cross_attention` | Cross-attention decoder + VSA | Val F1 0.877 |
+| 5 | `05_urologic_cytofm_cross_attention` | CytoFM direct upper bound check | Val F1 0.861 |
+| 6 | `06_urologic_phase1_distillation` | Full CytoFM→DeiT-tiny distillation | **Cosine sim 0.952** |
+| 7 | `07_urologic_phase2_vsa_pipeline` | Frozen DeiT + cross-attn + VSA | **ROUGE-L 0.640, BERTScore 0.928** |
+| 8 | `08_urologic_medsigclip_distillation` | MedSigLIP→DeiT-tiny distillation | **Cosine sim 0.867** |
+| 9 | `09_urologic_flant5_decoder_abandoned` | Flan-T5 decoder (abandoned) | ROUGE-L ~0.006 |
+| 10 | `10_urologic_smolvlm_decoder` | DeiT + MLP + SmolLM2 decoder | ROUGE-L 0.168 |
+| 11 | `11_urologic_smolvlm_inference` | SmolVLM MLP inference + evaluation | Full NLG metrics |
+| 12 | `12_urologic_qformer_smolvlm` | DeiT + Q-Former + SmolLM2 decoder | **ROUGE-L 0.483** |
+| 13 | `13_urologic_qformer_inference` | Q-Former inference + evaluation | Full NLG metrics |
 
 ---
 
 ## Models
 
-### Teacher Models (Frozen — not trained by us)
+### Teacher Models (Frozen)
 
 | Model | Params | Source | Role |
 |---|---|---|---|
-| CytoFM | 85.8M | [IEEE CVMI @ CVPR 2025](https://github.com/cytofm) | Phase 1 teacher — cytology visual knowledge |
-| MedSigLIP | 428.6M | [google/medsiglip-448](https://huggingface.co/google/medsiglip-448) | Phase 2 teacher — language-aligned medical embeddings |
+| CytoFM | 85.8M | IEEE CVMI @ CVPR 2025 | Phase 1 teacher — cytology visual knowledge |
+| MedSigLIP | 428.6M | google/medsiglip-448 | Phase 2 teacher — language-aligned medical embeddings |
 
-### Student Models (Trained by us)
+### Student Models
 
 | Model | Params | Description |
 |---|---|---|
-| DeiT-tiny (Phase 1) | 5.5M | CytoFM-distilled, cosine sim 0.952 |
-| DeiT-tiny (Phase 2 MedSigLIP) | 5.5M | MedSigLIP-distilled, cosine sim 0.867 |
-| StudentViTVSA | 12.5M | Phase 1 DeiT-tiny + cross-attention + VSA head — **deployed model** |
+| DeiT-tiny Phase 1 | 5.5M | CytoFM-distilled, cosine sim 0.952 |
+| DeiT-tiny Phase 2 | 5.5M | MedSigLIP-distilled, cosine sim 0.867 |
+| StudentViTVSA | 12.5M | Phase 1 DeiT-tiny + cross-attention + VSA — **deployed model** |
 | SmolVLM MLP | 168.6M | MedSigLIP DeiT-tiny + MLP + SmolLM2 |
 | Q-Former + SmolVLM | 225.8M | MedSigLIP DeiT-tiny + Q-Former + SmolLM2 |
 
@@ -137,8 +149,7 @@ urologic/
 | Input | `input`: [1, 3, 448, 448] float32 |
 | Output | `output`: [1, 35, 1000] float32 |
 | Normalization | mean=[0.5,0.5,0.5], std=[0.5,0.5,0.5] |
-| Size | 39.8 MB (float32) |
-| Deployment | Android (ONNX Runtime) |
+| Size | 39.8 MB (float32, Android compatible) |
 
 ---
 
@@ -151,11 +162,19 @@ urologic/
 | MedSigLIP baseline | 0.541 | 0.331 | 0.624 | 0.604 | 0.538 | 0.913 |
 | V1 Simple | 0.551 | 0.318 | 0.616 | 0.578 | 0.529 | 0.909 |
 | V2 Cross-Attn | 0.551 | 0.331 | 0.624 | 0.616 | 0.538 | 0.909 |
-| **Phase 2 VSA (Ours)** | **0.602** | **0.371** | **0.665** | **0.640** | **0.597** | **0.928** |
-| SmolVLM MLP | — | — | — | 0.161 | — | — |
-| **Q-Former VLM (Ours)** | — | — | — | **0.203** | — | — |
+| **Phase 2 VSA** | **0.602** | **0.371** | **0.665** | **0.640** | **0.597** | **0.928** |
+| SmolVLM MLP | 0.024 | 0.004 | 0.175 | 0.168 | 0.037 | 0.821 |
+| Q-Former Greedy | 0.348 | 0.163 | 0.464 | 0.426 | 0.490 | 0.882 |
+| **Q-Former V2** | **0.410** | **0.200** | **0.533** | **0.483** | **0.570** | **0.890** |
 
-### Field-Level Accuracy (Phase 2 VSA)
+### Distillation Results
+
+| Phase | Teacher | Cosine Similarity |
+|---|---|---|
+| Phase 1 | CytoFM (85.8M) | **0.952** |
+| Phase 2 | MedSigLIP (428.6M) | **0.867** |
+
+### Field-Level Accuracy (Phase 2 VSA, 639 val images)
 
 | Field | Phase 2 VSA | V2 |
 |---|---|---|
@@ -165,44 +184,9 @@ urologic/
 | Hyperchromasia | 38.2% | 38.2% |
 | Paris Diagnosis | 11.6% | 10.5% |
 
-### Mobile App Classification (3-class Paris System)
-
-| Class | Accuracy |
-|---|---|
-| NHGUC | 84.1% |
-| SHGUC | 76.7% |
-| AUC | 46.2% |
-| **Overall** | **75.5%** |
-
----
-
-## VSA Pipeline (4-Stage, Parameter-Free)
-
-The VSA reasoning module runs entirely in Dart on the mobile device:
-
-```
-Stage 1 — Atomic Probabilities
-  ONNX output [1, 35, 1000] → cosine similarity with atom hypervectors
-  → 35 atomic probabilities (e.g., NUCLEUS_LARGE=0.92, CHROMATIN_DENSE=0.87)
-
-Stage 2 — Composite Scores
-  Atoms combined using COMPOSITE_RULES (bind=geometric mean, bundle=max)
-  → cellularity, background, nc_ratio, nuclear_contour, chromatin_pattern...
-
-Stage 3 — Paris Diagnosis
-  Composite scores matched against 4 Paris System prototypes
-  → softmax(similarities × 15.0) → winner diagnosis + confidence
-
-Stage 4 — Report Population
-  Diagnosis logic locks fields → remaining fields filled by highest score
-  → structured Paris System report
-```
-
 ---
 
 ## Dataset
-
-Images: urine cytology microscope slides (NIT Calicut)
 
 | Split | Count | Labels |
 |---|---|---|
@@ -210,11 +194,9 @@ Images: urine cytology microscope slides (NIT Calicut)
 | Validation | 664 | 35 atomic terms + 639 full Paris System reports |
 | **Total labelled** | **754** | — |
 
-Labels follow The Paris System for Reporting Urinary Cytology (Springer, 2016):
-- **NHGUC** — Negative for High-Grade Urothelial Carcinoma
-- **AUC** — Atypical Urothelial Cells
-- **SHGUC** — Suspicious for High-Grade Urothelial Carcinoma
-- **HGUC** — High-Grade Urothelial Carcinoma (planned 4th class)
+**Note:** Model weights (`.pth`, `.onnx`) are hosted on Kaggle dataset
+`mahadevanil/medivision-assets` and are not included in this repository
+due to file size constraints.
 
 ---
 
@@ -224,56 +206,39 @@ Labels follow The Paris System for Reporting Urinary Cytology (Springer, 2016):
 - PyTorch 2.10.0+cu128
 - Transformers 4.47.0
 - torchhd (VSA operations)
-- ONNX Runtime (inference)
+- ONNX Runtime (mobile inference)
 - Mixed precision (float16) throughout
-
----
-
-## Key Technical Decisions
-
-### Why CytoFM over MedGemma
-CytoFM is purpose-built for cytology (iBOT on 1.4M cytology patches). MedGemma is general medical imaging. CytoFM outperforms for cytology-specific feature learning.
-
-### Why MedSigLIP distillation was necessary
-DeiT-tiny distilled from CytoFM (vision-only) lives in visual semantic space. SmolLM2 decoder expects language-aligned embeddings. MedSigLIP bridges this gap — its vision encoder is aligned to medical language space. Distilling MedSigLIP into DeiT-tiny enables SmolLM2 to understand DeiT-tiny features (ROUGE-L 0→0.161).
-
-### Why Q-Former over simple MLP
-MLP uses single CLS token [B,1,576] — compressed image summary loses spatial detail.
-Q-Former uses 32 learnable queries [B,32,576] — each query cross-attends to all 784 patches and specialises in different cytological features (nucleus, chromatin, background etc.).
-Result: ROUGE-L 0.161 → 0.203 (+25.7%).
-
-### Why VSA beats VLM decoders (currently)
-VSA uses symbolic reasoning on 35 clinically meaningful atoms — interpretable and parameter-free. VLM decoders (SmolVLM, Q-Former) need more training data than the 640 samples available. With proper training data (2469 images + atom-derived reports) and future runs, VLM decoders are expected to improve further.
 
 ---
 
 ## Flutter App
 
-The mobile application (separate repository) includes:
+The mobile application includes:
 - Camera capture and gallery image selection
-- On-device ONNX Runtime inference
+- On-device ONNX Runtime inference (39.8 MB model)
 - BLoC state management
 - 4-stage VSA reasoning engine (pure Dart)
 - Paris System report display
 - PDF export
 - Fully offline — no internet required
 
-**Deployment**: Android (ARM64), APK size 69.3 MB, Model 39.8 MB
+**Deployment:** Android (ARM64), APK 69.3 MB
 
 ---
 
 ## References
 
 1. Barkan et al. *The Paris System for Reporting Urinary Cytology*. Springer, 2016.
-2. Kalinichenko et al. *CytoFM: Foundation Model for Cytology*. IEEE CVMI @ CVPR, 2025.
+2. Hinton, Vinyals, Dean. *Distilling the Knowledge in a Neural Network*. NeurIPS Workshop, 2015.
 3. Touvron et al. *Training Data-Efficient Image Transformers (DeiT)*. ICML, 2021.
-4. Google Research. *MedSigLIP*. HuggingFace: google/medsiglip-448, 2024.
-5. Hinton, Vinyals, Dean. *Distilling the Knowledge in a Neural Network*. NeurIPS Workshop, 2015.
-6. Li et al. *BLIP-2: Bootstrapping Language-Image Pre-training with Frozen Image Encoders and Large Language Models*. ICML, 2023.
-7. HuggingFaceTB. *SmolVLM-256M-Instruct*. HuggingFace, 2024.
-8. Dosovitskiy et al. *An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale*. ICLR, 2021.
-9. Plate. *Holographic Reduced Representations*. IEEE Transactions on Neural Networks, 1995.
-10. Microsoft. *ONNX Runtime*. 2024.
+4. Plate. *Holographic Reduced Representations*. IEEE Transactions on Neural Networks, 1995.
+5. Google. *Flutter Framework*. 2024.
+6. Microsoft. *ONNX Runtime*. 2024.
+7. Kalinichenko et al. *CytoFM: Foundation Model for Cytology*. IEEE CVMI @ CVPR, 2025.
+8. Google Research. *MedSigLIP*. HuggingFace: google/medsiglip-448, 2024.
+9. HuggingFaceTB. *SmolVLM-256M-Instruct*. HuggingFace, 2024.
+10. Li et al. *BLIP-2*. ICML, 2023.
+11. Dosovitskiy et al. *An Image is Worth 16x16 Words*. ICLR, 2021.
 
 ---
 
@@ -282,10 +247,10 @@ The mobile application (separate repository) includes:
 ```
 @misc{urologic2026,
   author    = {Mahadev K Anil},
-  title     = {UroLogic: Mobile Urine Cytology Reporting Using 
+  title     = {UroLogic: Mobile Urine Cytology Reporting Using
                Knowledge-Distilled Vision-Language Models},
   year      = {2026},
-  note      = {NIT Calicut Summer Internship Project, 
+  note      = {NIT Calicut Summer Internship,
                Supervisor: Dr. Jayaraj P B}
 }
 ```
@@ -293,3 +258,4 @@ The mobile application (separate repository) includes:
 ---
 
 *NIT Calicut | Department of Computer Science and Engineering | June 2026*
+*Guide: Arathy Miss | Senior Researcher: Prakash*
