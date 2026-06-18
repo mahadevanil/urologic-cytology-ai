@@ -1,0 +1,15 @@
+# Model weights (too large for GitHub) 
+*.pth 
+*.onnx 
+*.pt 
+ 
+# Secrets 
+*.env 
+.env 
+ 
+# Python 
+__pycache__/ 
+*.pyc 
+ 
+# Jupyter 
+.ipynb_checkpoints/ 
